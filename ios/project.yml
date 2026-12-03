@@ -9,6 +9,8 @@ targets:
     platform: iOS
     sources:
       - path: FreshlyBluetooth
+    resources:
+      - path: FreshlyBluetooth/Resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.freshly.bluetooth.customer
