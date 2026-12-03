@@ -135,7 +135,7 @@ struct ContentView: View {
             "date": ISO8601DateFormatter().string(from: Date()).prefix(10).description,
             "currency": "EGP", "roomNumber": room, "notes": notes,
             "total": total,
-            "cart": lines.map { ["id":$0.id,"name":$0.name,"quantity":$0.quantity,"price":$0.price,"currency":$0.currency] }
+            "cart": lines.map { ["id":$0.id,"name":$0.name,"qty":$0.quantity,"price":$0.price,"currency":$0.currency] }
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else { return }
