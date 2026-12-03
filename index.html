@@ -559,6 +559,33 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  // When internet returns, forward locally accepted Bluetooth orders to the existing Firebase queue.
+  // Stable IDs + transaction prevent overwriting an existing order or creating duplicates.
+  function syncBluetoothHeldOrders() {
+    if (!navigator.onLine || typeof rtdb === 'undefined') return;
+    state.held.filter(order => order && order.source === 'bluetooth' && !order.syncedToFirebase).forEach(order => {
+      const payload = {
+        id: order.id, customer: order.customer, date: order.date,
+        currency: order.currency || 'EGP', cart: order.cart || [],
+        total: Number(order.total || 0), paymentMethod: 'عند الكاشير',
+        status: order.status || 'pending', source: 'bluetooth',
+        roomNumber: order.roomNumber || '', notes: order.notes || '',
+        receivedAt: order.receivedAt || new Date().toISOString()
+      };
+      rtdb.ref('pendingOrders/' + order.id).transaction(current => current || payload, (error, committed) => {
+        if (!error && committed) {
+          const local = state.held.find(item => item.id === order.id);
+          if (local) { local.syncedToFirebase = true; local.syncedAt = new Date().toISOString(); persistState(); }
+        } else if (error) {
+          console.warn('Bluetooth order sync will retry:', error);
+        }
+      });
+    });
+  }
+  window.addEventListener('online', syncBluetoothHeldOrders);
+  try { rtdb.ref('.info/connected').on('value', snapshot => { if (snapshot.val() === true) syncBluetoothHeldOrders(); }); } catch (_) {}
+  setTimeout(syncBluetoothHeldOrders, 1500);
+
   function formatMoney(amount) {
     const num = Number(amount || 0);
     const clean = Number.isInteger(num) ? num.toString() : num.toFixed(2);
