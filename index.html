@@ -572,8 +572,8 @@ document.addEventListener('DOMContentLoaded', () => {
         roomNumber: order.roomNumber || '', notes: order.notes || '',
         receivedAt: order.receivedAt || new Date().toISOString()
       };
-      rtdb.ref('pendingOrders/' + order.id).transaction(current => current || payload, (error, committed) => {
-        if (!error && committed) {
+      rtdb.ref('pendingOrders/' + order.id).transaction(current => current || payload, (error, committed, snapshot) => {
+        if (!error && snapshot && snapshot.exists()) {
           const local = state.held.find(item => item.id === order.id);
           if (local) { local.syncedToFirebase = true; local.syncedAt = new Date().toISOString(); persistState(); }
         } else if (error) {
