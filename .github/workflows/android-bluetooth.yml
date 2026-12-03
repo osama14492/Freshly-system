@@ -59,6 +59,15 @@ jobs:
           mkdir -p ../dist
           cp app/build/outputs/apk/debug/app-debug.apk ../dist/freshly-cashier-debug.apk
           cp customer/build/outputs/apk/debug/customer-debug.apk ../dist/freshly-customer-debug.apk
+      - name: Verify APK integrity and packaged offline assets
+        run: |
+          set -euo pipefail
+          unzip -t dist/freshly-cashier-debug.apk >/dev/null
+          unzip -t dist/freshly-customer-debug.apk >/dev/null
+          unzip -l dist/freshly-cashier-debug.apk | grep -q 'assets/index.html'
+          unzip -l dist/freshly-customer-debug.apk | grep -q 'assets/menu-package.json'
+          unzip -l dist/freshly-customer-debug.apk | grep -q 'assets/freshly-images/'
+          sha256sum dist/*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: freshly-cashier-and-customer-apks
