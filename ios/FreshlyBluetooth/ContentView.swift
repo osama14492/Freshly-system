@@ -75,7 +75,8 @@ struct ContentView: View {
                     List {
                         ForEach(p.items.filter { $0.available && (selectedCategory == "all" || $0.categoryId == selectedCategory) }) { item in
                             HStack {
-                                if let imagePath = Bundle.main.path(forResource: item.imageUrl.split(separator: "/").last.map(String.init) ?? "", ofType: nil),
+                                if let imageName = item.imageUrl.split(separator: "/").last.map(String.init),
+                                   let imagePath = Bundle.main.path(forResource: imageName, ofType: nil) ?? Bundle.main.path(forResource: imageName, ofType: nil, inDirectory: "Resources"),
                                    let uiImage = UIImage(contentsOfFile: imagePath) {
                                     Image(uiImage: uiImage).resizable().scaledToFill().frame(width: 62, height: 62).clipped().cornerRadius(8)
                                 } else {
@@ -117,7 +118,7 @@ struct ContentView: View {
         Button(title) { selectedCategory = id }.buttonStyle(.bordered).tint(selectedCategory == id ? .blue : .gray)
     }
     private func loadPackage() {
-        guard let url = Bundle.main.url(forResource: "menu-package", withExtension: "json"),
+        guard let url = Bundle.main.url(forResource: "menu-package", withExtension: "json") ?? Bundle.main.url(forResource: "menu-package", withExtension: "json", subdirectory: "Resources"),
               let data = try? Data(contentsOf: url),
               let decoded = try? JSONDecoder().decode(MenuPackage.self, from: data) else {
             ble.status = "ملف المنيو غير موجود داخل التطبيق."; return
