@@ -75,6 +75,8 @@ class MainActivity : Activity() {
         service.addCharacteristic(order); service.addCharacteristic(ackCharacteristic)
         gattServer?.addService(service)
         advertiser = adapter.bluetoothLeAdvertiser
+    }
+    private fun beginAdvertising() {
         val settings = AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY).setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH).setConnectable(true).build()
         val data = AdvertiseData.Builder().setIncludeDeviceName(false).addServiceUuid(android.os.ParcelUuid(SERVICE)).build()
         advertiser?.startAdvertising(settings, data, advertiseCallback)
@@ -84,6 +86,9 @@ class MainActivity : Activity() {
         override fun onStartFailure(errorCode: Int) { runOnUiThread { Toast.makeText(this@MainActivity, "تعذر تشغيل Bluetooth: $errorCode", Toast.LENGTH_LONG).show() } }
     }
     private val gattCallback = object : BluetoothGattServerCallback() {
+        override fun onServiceAdded(status: Int, service: BluetoothGattService) {
+            if (status == BluetoothGatt.GATT_SUCCESS && service.uuid == SERVICE) beginAdvertising()
+        }
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_DISCONNECTED) partial.remove(device.address)
         }
@@ -119,7 +124,8 @@ class MainActivity : Activity() {
     @SuppressLint("MissingPermission")
     private fun sendAck(device: BluetoothDevice, ack: JSONObject) {
         val c = ackCharacteristic ?: return
-        c.value = (ack.toString() + "\n").toByteArray(StandardCharsets.UTF_8)
+        // Keep the application acknowledgement inside the default 20-byte BLE payload.
+        c.value = if (ack.optBoolean("accepted")) byteArrayOf('O'.code.toByte(), 'K'.code.toByte()) else byteArrayOf('N'.code.toByte(), 'O'.code.toByte())
         gattServer?.notifyCharacteristicChanged(device, c, false)
     }
     inner class CashierBridge { @JavascriptInterface fun ready(): String = "FRESHLY_NATIVE_BLE_READY" }
