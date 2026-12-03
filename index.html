@@ -515,6 +515,50 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('fp_custom_sound', state.customAlertSound);
   }
 
+  // Native Bluetooth cashier bridge: receives an already-validated customer order.
+  // The stable ID makes retries safe and prevents duplicate held orders.
+  window.receiveBluetoothOrder = function(input) {
+    try {
+      const incoming = typeof input === 'string' ? JSON.parse(input) : input;
+      if (!incoming || typeof incoming !== 'object' || !Array.isArray(incoming.cart) || incoming.cart.length === 0 || incoming.cart.length > 100) {
+        return { ok: false, error: 'invalid_order' };
+      }
+      const id = String(incoming.id || '').trim();
+      if (!id || id.length > 100 || /[.#$\\[\\]\\/]/.test(id)) return { ok: false, error: 'invalid_id' };
+      if (state.sales.some(order => String(order.id) === id) || state.held.some(order => String(order.id) === id)) {
+        return { ok: true, id, duplicate: true };
+      }
+      const total = Number(incoming.total);
+      if (!Number.isFinite(total) || total < 0) return { ok: false, error: 'invalid_total' };
+      const order = {
+        id,
+        customer: String(incoming.customer || 'طلب Bluetooth').slice(0, 100),
+        date: String(incoming.date || todayStr).slice(0, 30),
+        currency: ['EGP', 'EUR', 'USD', 'GBP'].includes(incoming.currency) ? incoming.currency : 'EGP',
+        cart: incoming.cart,
+        total,
+        paymentMethod: 'عند الكاشير',
+        status: 'pending',
+        roomNumber: String(incoming.roomNumber || '').slice(0, 40),
+        notes: String(incoming.notes || '').slice(0, 500),
+        source: 'bluetooth',
+        receivedAt: new Date().toISOString()
+      };
+      state.held.unshift(order);
+      persistState();
+      renderHeldOrders();
+      renderHomeOrderStatus();
+      try {
+        const sound = document.getElementById('orderAlertSound');
+        if (sound) { sound.currentTime = 0; sound.play().catch(() => {}); }
+      } catch (_) {}
+      return { ok: true, id, duplicate: false };
+    } catch (error) {
+      console.error('Bluetooth order rejected:', error);
+      return { ok: false, error: 'invalid_payload' };
+    }
+  };
+
   function formatMoney(amount) {
     const num = Number(amount || 0);
     const clean = Number.isInteger(num) ? num.toString() : num.toFixed(2);
