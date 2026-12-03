@@ -27,6 +27,22 @@ jobs:
           curl -fsSL https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js -o android/app/src/main/assets/firebase-database-compat.js
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js -o android/app/src/main/assets/qrcode.min.js
           sed -i 's#https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js#file:///android_asset/firebase-app-compat.js#g; s#https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js#file:///android_asset/firebase-database-compat.js#g; s#https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js#file:///android_asset/qrcode.min.js#g' android/app/src/main/assets/index.html
+      - name: Bundle offline menu images
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, urllib.request
+          data=json.load(open('customer-app/menu/menu-package.json',encoding='utf-8'))
+          root=pathlib.Path('android/app/src/main/assets')
+          for path in sorted({x.get('imageUrl','') for x in data['items']}):
+              if not path.startswith('/freshly-images/'):
+                  continue
+              name=path.rsplit('/',1)[-1]
+              dest=root/'freshly-images'/name
+              dest.parent.mkdir(parents=True,exist_ok=True)
+              url='https://raw.githubusercontent.com/osama14492/Freshly-App-AI-Studio-/main/public/freshly-images/'+name
+              urllib.request.urlretrieve(url,dest)
+          print('Bundled',len(list((root/'freshly-images').glob('*'))),'menu images')
+          PY
       - name: Build debug APK
         working-directory: android
         run: gradle assembleDebug
