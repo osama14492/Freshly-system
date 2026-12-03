@@ -77,9 +77,17 @@ class CustomerActivity : Activity() {
                     last = category
                 }
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
-                val title = TextView(this).apply { text = item.optString("nameAr") + "  •  " + item.optDouble("priceEgp") + " EGP"; layoutParams = LinearLayout.LayoutParams(0,-2,1f) }
+                val image = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(64,64)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    try {
+                        val fileName = item.optString("imageUrl").substringAfterLast("/")
+                        assets.open("freshly-images/" + fileName).use { stream -> setImageBitmap(android.graphics.BitmapFactory.decodeStream(stream)) }
+                    } catch (_: Exception) {}
+                }
+                val title = TextView(this).apply { text = item.optString("nameAr") + "  •  " + item.optDouble("priceEgp") + " EGP"; setPadding(8,0,8,0); layoutParams = LinearLayout.LayoutParams(0,-2,1f) }
                 val add = Button(this).apply { text = "+"; setOnClickListener { val id=item.getString("id"); val old=cart[id]; cart[id]=Pair(item,(old?.second ?: 0)+1); text="+"; status.text="تمت إضافة ${item.optString("nameAr")} — الكمية ${cart[id]?.second}" } }
-                row.addView(title); row.addView(add); list.addView(row)
+                row.addView(image); row.addView(title); row.addView(add); list.addView(row)
             }
         } catch (e: Exception) { status.text = "تعذر تحميل قائمة المنتجات المرفقة: ${e.message}" }
     }
