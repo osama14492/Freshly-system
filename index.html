@@ -530,6 +530,12 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       const total = Number(incoming.total);
       if (!Number.isFinite(total) || total < 0) return { ok: false, error: 'invalid_total' };
+      const currencies = ['EGP', 'EUR', 'USD', 'GBP'];
+      if (incoming.version !== 1 || !currencies.includes(incoming.currency || 'EGP')) return { ok: false, error: 'invalid_version_or_currency' };
+      const validLines = incoming.cart.every(line => line && typeof line.id === 'string' && line.id.length > 0 && typeof line.name === 'string' && line.name.length <= 160 && Number.isInteger(Number(line.qty)) && Number(line.qty) >= 1 && Number(line.qty) <= 99 && Number.isFinite(Number(line.price)) && Number(line.price) >= 0 && currencies.includes(line.currency || incoming.currency || 'EGP'));
+      if (!validLines) return { ok: false, error: 'invalid_cart_line' };
+      const calculatedTotal = incoming.cart.reduce((sum, line) => sum + Number(line.price) * Number(line.qty), 0);
+      if (Math.abs(calculatedTotal - total) > 0.02) return { ok: false, error: 'total_mismatch' };
       const order = {
         id,
         customer: String(incoming.customer || 'طلب Bluetooth').slice(0, 100),
