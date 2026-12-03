@@ -20,6 +20,10 @@ jobs:
         run: |
           mkdir -p android/app/src/main/assets
           cp index.html android/app/src/main/assets/index.html
+          curl -fsSL https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js -o android/app/src/main/assets/firebase-app-compat.js
+          curl -fsSL https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js -o android/app/src/main/assets/firebase-database-compat.js
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js -o android/app/src/main/assets/qrcode.min.js
+          sed -i 's#https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js#file:///android_asset/firebase-app-compat.js#g; s#https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js#file:///android_asset/firebase-database-compat.js#g; s#https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js#file:///android_asset/qrcode.min.js#g' android/app/src/main/assets/index.html
       - name: Build debug APK
         working-directory: android
         run: gradle assembleDebug
