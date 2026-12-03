@@ -29,6 +29,7 @@ class CustomerActivity : Activity() {
     private var ackCharacteristic: BluetoothGattCharacteristic? = null
     private var orderBytes = ByteArray(0)
     private var offset = 0
+    private var awaitingAck = false
     private val cart = linkedMapOf<String, Pair<JSONObject, Int>>()
     private lateinit var status: TextView
     private lateinit var list: LinearLayout
@@ -143,6 +144,7 @@ class CustomerActivity : Activity() {
     @SuppressLint("MissingPermission")
     private fun sendOrder() {
         val characteristic = orderCharacteristic
+        if (awaitingAck) { status.text = "الطلب السابق ينتظر تأكيد الكاشير."; return }
         if (characteristic == null || gatt == null) { status.text = "اتصل بالكاشير أولاً."; return }
         if (cart.isEmpty()) { status.text = "السلة فارغة."; return }
         val lines = JSONArray(); var total = 0.0
@@ -155,6 +157,7 @@ class CustomerActivity : Activity() {
         val order = JSONObject().put("version",1).put("id",id).put("customer",customer.text.toString().ifBlank { "ضيف" }).put("date",java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(java.util.Date())).put("currency",currency).put("roomNumber",room.text.toString()).put("notes",notes.text.toString()).put("total",total).put("cart",lines)
         orderBytes = (order.toString() + "\n").toByteArray(StandardCharsets.UTF_8)
         offset = 0
+        awaitingAck = true
         status.text = "جارٍ إرسال الطلب..."
         writeNext()
     }
@@ -170,10 +173,10 @@ class CustomerActivity : Activity() {
         if (!g.writeCharacteristic(c)) runOnUiThread { status.text = "تعذر إرسال جزء من الطلب." }
     }
     private fun handleAck(data: ByteArray) {
-        val ack = try { JSONObject(String(data,StandardCharsets.UTF_8).trim()) } catch (_:Exception) { return }
+        val result = String(data, StandardCharsets.UTF_8).trim()
         runOnUiThread {
-            if (ack.optBoolean("accepted")) { status.text = "تم استلام الطلب بنجاح. رقم: ${ack.optString("id")}"; cart.clear() }
-            else status.text = "لم يقبل الكاشير الطلب: ${ack.optString("error")}"
+            if (result == "OK") { awaitingAck = false; status.text = "تم استلام الطلب بنجاح لدى الكاشير."; cart.clear() }
+            else if (result == "NO") { awaitingAck = false; status.text = "لم يقبل الكاشير الطلب. احتفظ بالسلة وأعد المحاولة." }
         }
     }
     @SuppressLint("MissingPermission")
