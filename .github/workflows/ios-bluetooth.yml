@@ -13,6 +13,28 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
         run: brew install xcodegen
+      - name: Download offline menu photos
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, urllib.request
+          data=json.load(open('customer-app/menu/menu-package.json',encoding='utf-8'))
+          root=pathlib.Path('ios/FreshlyBluetooth/Resources')
+          root.mkdir(parents=True,exist_ok=True)
+          for name in sorted({x.get('imageUrl','').rsplit('/',1)[-1] for x in data['items'] if x.get('imageUrl')}):
+              urls=[
+                'https://raw.githubusercontent.com/osama14492/Freshly-App-AI-Studio-/main/public/freshly-images/'+name,
+                'https://raw.githubusercontent.com/osama14492/Freshly-App-AI-Studio-/main/src/assets/images/'+name
+              ]
+              error=None
+              for url in urls:
+                  try:
+                      with urllib.request.urlopen(url,timeout=30) as response: content=response.read()
+                      if not content: raise ValueError('empty image')
+                      (root/name).write_bytes(content); error=None; break
+                  except Exception as e: error=e
+              if error: raise RuntimeError(f'Cannot fetch menu photo {name}: {error}')
+          print('Bundled',len(list(root.glob('*.jpg')))+len(list(root.glob('*.webp'))),'offline photos')
+          PY
       - name: Generate Xcode project
         working-directory: ios
         run: xcodegen generate
