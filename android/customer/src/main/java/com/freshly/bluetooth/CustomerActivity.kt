@@ -38,6 +38,8 @@ class CustomerActivity : Activity() {
     private lateinit var room: EditText
     private lateinit var customer: EditText
     private lateinit var notes: EditText
+    private lateinit var sendButton: Button
+    private lateinit var scanButton: Button
     private var currency = "EGP"
     private var rate = 50.0
     private var language = "ar"
@@ -47,7 +49,7 @@ class CustomerActivity : Activity() {
         super.onCreate(savedInstanceState)
         manager = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14,14,14,14) }
-        status = TextView(this).apply { text = "FRESHLY — طلب بدون إنترنت"; textSize = 18f }
+        status = TextView(this).apply { text = ui("FRESHLY — Offline ordering", "FRESHLY — طلب بدون إنترنت"); textSize = 18f }
         root.addView(status)
         val languagePicker = Spinner(this)
         languagePicker.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("العربية", "English", "Deutsch", "Français", "Русский"))
@@ -56,26 +58,45 @@ class CustomerActivity : Activity() {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
                 language = languageCodes[position]
                 if (::list.isInitialized) renderMenu()
+                if (::sendButton.isInitialized) applyUiLabels()
             }
         }
         root.addView(languagePicker)
-        customer = EditText(this).apply { hint = "اسم العميل" }; root.addView(customer)
-        room = EditText(this).apply { hint = "رقم الغرفة (اختياري)" }; root.addView(room)
-        notes = EditText(this).apply { hint = "ملاحظات / إضافات" }; root.addView(notes)
+        customer = EditText(this); root.addView(customer)
+        room = EditText(this); root.addView(room)
+        notes = EditText(this); root.addView(notes)
         val scroll = ScrollView(this)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(list); root.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
-        val send = Button(this).apply { text = "إرسال الطلب للكاشير عبر Bluetooth" }
-        root.addView(send); send.setOnClickListener { sendOrder() }
-        val scan = Button(this).apply { text = "البحث عن الكاشير" }
-        root.addView(scan); scan.setOnClickListener { requestAndScan() }
+        sendButton = Button(this)
+        root.addView(sendButton); sendButton.setOnClickListener { sendOrder() }
+        scanButton = Button(this)
+        root.addView(scanButton); scanButton.setOnClickListener { requestAndScan() }
         setContentView(root)
+        applyUiLabels()
         loadMenu()
         val saved = getSharedPreferences("freshly_customer_ble", MODE_PRIVATE).getString("pending_order", null)
         if (!saved.isNullOrBlank()) {
             orderBytes = try { Base64.decode(saved, Base64.DEFAULT) } catch (_: Exception) { ByteArray(0) }
             if (orderBytes.isNotEmpty()) status.text = "يوجد طلب لم يصل تأكيده بعد؛ اتصل بالكاشير لإعادة الإرسال."
         }
+    }
+    private fun ui(key: String, arabic: String): String {
+        val values = when(language) {
+            "en" -> mapOf("title" to "FRESHLY — Offline ordering", "customer" to "Customer name", "room" to "Room number (optional)", "notes" to "Notes / Add-ons", "send" to "Send order to cashier via Bluetooth", "scan" to "Find cashier")
+            "de" -> mapOf("title" to "FRESHLY — Offline-Bestellung", "customer" to "Kundenname", "room" to "Zimmernummer (optional)", "notes" to "Notizen / Zusätze", "send" to "Bestellung per Bluetooth an Kasse senden", "scan" to "Kasse suchen")
+            "fr" -> mapOf("title" to "FRESHLY — Commande hors ligne", "customer" to "Nom du client", "room" to "Numéro de chambre (facultatif)", "notes" to "Notes / suppléments", "send" to "Envoyer la commande par Bluetooth", "scan" to "Trouver la caisse")
+            "ru" -> mapOf("title" to "FRESHLY — Офлайн-заказ", "customer" to "Имя клиента", "room" to "Номер комнаты (необязательно)", "notes" to "Примечания / добавки", "send" to "Отправить заказ по Bluetooth", "scan" to "Найти кассу")
+            else -> mapOf("title" to "FRESHLY — طلب بدون إنترنت", "customer" to "اسم العميل", "room" to "رقم الغرفة (اختياري)", "notes" to "ملاحظات / إضافات", "send" to "إرسال الطلب للكاشير عبر Bluetooth", "scan" to "البحث عن الكاشير")
+        }
+        return values[key] ?: arabic
+    }
+    private fun applyUiLabels() {
+        customer.hint = ui("customer", "اسم العميل")
+        room.hint = ui("room", "رقم الغرفة (اختياري)")
+        notes.hint = ui("notes", "ملاحظات / إضافات")
+        sendButton.text = ui("send", "إرسال الطلب للكاشير عبر Bluetooth")
+        scanButton.text = ui("scan", "البحث عن الكاشير")
     }
     private fun loadMenu() { renderMenu() }
     private fun localized(obj: JSONObject, field: String): String {
