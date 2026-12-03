@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import CoreBluetooth
 
 struct MenuCategory: Decodable, Identifiable {
@@ -222,11 +223,12 @@ final class CashierBluetooth: NSObject, ObservableObject, CBCentralManagerDelega
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard characteristic.uuid == ackID, let data = characteristic.value,
-              let ack = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+              let result = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
         isBusy = false
-        if ack["accepted"] as? Bool == true {
-            status = "تم استلام الطلب بنجاح. رقم الطلب: \(ack["id"] ?? "")"
+        if result == "OK" {
+            status = "تم استلام الطلب بنجاح لدى الكاشير."
             completion?(); completion = nil
-        } else { status = "لم يقبل الكاشير الطلب. أعد المحاولة بنفس رقم الطلب." }
-    }
-}
+        } else if result == "NO" {
+            status = "لم يقبل الكاشير الطلب. أعد المحاولة بنفس رقم الطلب."
+        }
+    }}
