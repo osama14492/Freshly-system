@@ -167,6 +167,7 @@ final class CashierBluetooth: NSObject, ObservableObject, CBCentralManagerDelega
     private var completion: (() -> Void)?
     @Published var status = "فعّل Bluetooth ثم ابحث عن الكاشير."
     @Published var isConnected = false
+    private var notificationReady = false
     @Published var isBusy = false
 
     override init() { super.init(); central = CBCentralManager(delegate: self, queue: .main) }
@@ -183,7 +184,7 @@ final class CashierBluetooth: NSObject, ObservableObject, CBCentralManagerDelega
         status = "تم العثور على الكاشير، جارٍ الاتصال..."; central.connect(peripheral)
     }
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        isConnected = true; status = "متصل بالكاشير."; peripheral.discoverServices([serviceID])
+        isConnected = false; notificationReady = false; status = "تم الاتصال، جارٍ تفعيل تأكيد الطلب..."; peripheral.discoverServices([serviceID])
     }
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         isConnected = false; status = "فشل الاتصال بالكاشير."
@@ -201,10 +202,18 @@ final class CashierBluetooth: NSObject, ObservableObject, CBCentralManagerDelega
             if c.uuid == orderID { orderCharacteristic = c }
             if c.uuid == ackID { ackCharacteristic = c; peripheral.setNotifyValue(true, for: c) }
         }
-        status = "جاهز لإرسال الطلب." 
+        status = "تم العثور على خصائص الكاشير، جارٍ تفعيل التأكيد..."
+    }
+    func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == ackID, error == nil, characteristic.isNotifying else {
+            status = "تعذر تفعيل تأكيد الطلب على Bluetooth."; isConnected = false; return
+        }
+        notificationReady = true
+        isConnected = true
+        status = "متصل بالكاشير وجاهز لإرسال الطلب."
     }
     func send(_ json: String, completion: @escaping () -> Void) {
-        guard let peripheral = cashier, let characteristic = orderCharacteristic,
+        guard isConnected && notificationReady, let peripheral = cashier, let characteristic = orderCharacteristic,
               let data = json.data(using: .utf8) else { status = "اتصل بالكاشير أولاً."; return }
         var framed = data; framed.append(0x0A)
         let size = max(20, peripheral.maximumWriteValueLength(for: .withResponse))
