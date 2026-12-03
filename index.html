@@ -825,7 +825,9 @@ document.addEventListener('DOMContentLoaded', () => {
       menuContainer.innerHTML = menuOrders.map(ord => `
         <div class="panel-box" style="display:flex; justify-content:space-between; align-items:center; padding:8px; margin-bottom:0;">
           <div style="flex:1;min-width:0;">
-            <div style="font-weight:800; color:var(--gold-main); font-size:0.8rem;">📍 ${ord.customer} (${ord.id})</div>
+            <div style="font-weight:800; color:var(--gold-main); font-size:0.8rem;">📍 ${escapeHtml(ord.customer)} (${escapeHtml(ord.id)})</div>
+            ${ord.roomNumber ? `<div style="font-size:0.68rem;color:var(--text-muted);">الغرفة: ${escapeHtml(ord.roomNumber)}</div>` : ''}
+            ${ord.notes ? `<div style="font-size:0.68rem;color:var(--text-muted);">ملاحظات: ${escapeHtml(ord.notes)}</div>` : ''}
             <div style="font-size:0.68rem; color:var(--text-muted);">${ord.date} — المجموع: ${formatMoney(ord.total || 0)}</div>
             <select aria-label="حالة الأوردر" onchange="updateOrderTrackingStatus('${ord.id}',this.value)" style="margin-top:5px;background:var(--bg-input);color:var(--gold-light);border:1px solid var(--border-gold);border-radius:5px;padding:4px;font-size:.68rem;max-width:150px;">
               <option value="pending" ${(ord.status||'pending')==='pending'?'selected':''}>📥 تم الاستلام</option>
@@ -848,7 +850,9 @@ document.addEventListener('DOMContentLoaded', () => {
       heldContainer.innerHTML = heldOrders.map(ord => `
         <div class="panel-box" style="display:flex; justify-content:space-between; align-items:center; padding:8px; margin-bottom:0;">
           <div>
-            <div style="font-weight:800; color:var(--gold-main); font-size:0.8rem;">📍 ${ord.customer} (${ord.id})</div>
+            <div style="font-weight:800; color:var(--gold-main); font-size:0.8rem;">📍 ${escapeHtml(ord.customer)} (${escapeHtml(ord.id)})</div>
+            ${ord.roomNumber ? `<div style="font-size:0.68rem;color:var(--text-muted);">الغرفة: ${escapeHtml(ord.roomNumber)}</div>` : ''}
+            ${ord.notes ? `<div style="font-size:0.68rem;color:var(--text-muted);">ملاحظات: ${escapeHtml(ord.notes)}</div>` : ''}
             <div style="font-size:0.68rem; color:var(--text-muted);">${ord.date} — المجموع: ${formatMoney(ord.total || 0)}</div>
             <select aria-label="حالة الطلب" onchange="updateLocalOrderStatus('${ord.id}',this.value)" style="margin-top:5px;background:var(--bg-input);color:var(--gold-light);border:1px solid var(--border-gold);border-radius:5px;padding:4px;font-size:.68rem"><option value="pending" ${(ord.status||'pending')==='pending'?'selected':''}>تم الاستلام</option><option value="preparing" ${ord.status==='preparing'?'selected':''}>قيد التجهيز</option><option value="ready" ${ord.status==='ready'?'selected':''}>جاهز</option><option value="delivered" ${ord.status==='delivered'?'selected':''}>تم التسليم</option></select>
             <input class="input-field" style="margin-top:5px;padding:5px;font-size:.68rem" placeholder="تعليق / ملاحظة الطلب" value="${String(ord.comment||'').replace(/"/g,'&quot;')}" onchange="saveOrderComment('${ord.id}',this.value)">
