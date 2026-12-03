@@ -1,4 +1,4 @@
-name: Build FRESHLY Bluetooth Android APK
+name: Build FRESHLY Bluetooth Android APKs
 on:
   workflow_dispatch:
   push:
@@ -18,36 +18,49 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Bundle cashier page
+      - name: Bundle cashier page and customer catalog
         run: |
-          mkdir -p android/app/src/main/assets
+          mkdir -p android/app/src/main/assets android/customer/src/main/assets android/customer/src/main/assets/freshly-images
           cp index.html android/app/src/main/assets/index.html
           cp customer-app/menu/menu-package.json android/app/src/main/assets/menu-package.json
+          cp customer-app/menu/menu-package.json android/customer/src/main/assets/menu-package.json
           curl -fsSL https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js -o android/app/src/main/assets/firebase-app-compat.js
           curl -fsSL https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js -o android/app/src/main/assets/firebase-database-compat.js
           curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js -o android/app/src/main/assets/qrcode.min.js
           sed -i 's#https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js#file:///android_asset/firebase-app-compat.js#g; s#https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js#file:///android_asset/firebase-database-compat.js#g; s#https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js#file:///android_asset/qrcode.min.js#g' android/app/src/main/assets/index.html
-      - name: Bundle offline menu images
+      - name: Download all offline customer menu photos
         run: |
           python3 - <<'PY'
           import json, pathlib, urllib.request
           data=json.load(open('customer-app/menu/menu-package.json',encoding='utf-8'))
-          root=pathlib.Path('android/app/src/main/assets')
-          for path in sorted({x.get('imageUrl','') for x in data['items']}):
-              if not path.startswith('/freshly-images/'):
-                  continue
-              name=path.rsplit('/',1)[-1]
-              dest=root/'freshly-images'/name
-              dest.parent.mkdir(parents=True,exist_ok=True)
-              url='https://raw.githubusercontent.com/osama14492/Freshly-App-AI-Studio-/main/public/freshly-images/'+name
-              urllib.request.urlretrieve(url,dest)
-          print('Bundled',len(list((root/'freshly-images').glob('*'))),'menu images')
+          root=pathlib.Path('android/customer/src/main/assets/freshly-images')
+          for name in sorted({x.get('imageUrl','').rsplit('/',1)[-1] for x in data['items'] if x.get('imageUrl')}):
+              urls=[
+                'https://raw.githubusercontent.com/osama14492/Freshly-App-AI-Studio-/main/public/freshly-images/'+name,
+                'https://raw.githubusercontent.com/osama14492/Freshly-App-AI-Studio-/main/src/assets/images/'+name
+              ]
+              error=None
+              for url in urls:
+                  try:
+                      with urllib.request.urlopen(url,timeout=30) as response:
+                          content=response.read()
+                      if not content: raise ValueError('empty image')
+                      (root/name).write_bytes(content)
+                      error=None
+                      break
+                  except Exception as e: error=e
+              if error: raise RuntimeError(f'Cannot fetch required offline menu image {name}: {error}')
+          print('Bundled',len(list(root.iterdir())),'offline product photos')
           PY
-      - name: Build debug APK
+      - name: Build separate cashier and customer APKs
         working-directory: android
-        run: gradle assembleDebug
+        run: |
+          gradle assembleDebug
+          mkdir -p ../dist
+          cp app/build/outputs/apk/debug/app-debug.apk ../dist/freshly-cashier-debug.apk
+          cp customer/build/outputs/apk/debug/customer-debug.apk ../dist/freshly-customer-debug.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: freshly-bluetooth-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: freshly-cashier-and-customer-apks
+          path: dist/*.apk
           retention-days: 14
