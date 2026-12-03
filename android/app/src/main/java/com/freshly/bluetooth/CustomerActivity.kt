@@ -38,6 +38,8 @@ class CustomerActivity : Activity() {
     private lateinit var notes: EditText
     private var currency = "EGP"
     private var rate = 50.0
+    private var language = "ar"
+    private val languageCodes = arrayOf("ar", "en", "de", "fr", "ru")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,6 +47,16 @@ class CustomerActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14,14,14,14) }
         status = TextView(this).apply { text = "FRESHLY — طلب بدون إنترنت"; textSize = 18f }
         root.addView(status)
+        val languagePicker = Spinner(this)
+        languagePicker.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("العربية", "English", "Deutsch", "Français", "Русский"))
+        languagePicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                language = languageCodes[position]
+                if (::list.isInitialized) renderMenu()
+            }
+        }
+        root.addView(languagePicker)
         customer = EditText(this).apply { hint = "اسم العميل" }; root.addView(customer)
         room = EditText(this).apply { hint = "رقم الغرفة (اختياري)" }; root.addView(room)
         notes = EditText(this).apply { hint = "ملاحظات / إضافات" }; root.addView(notes)
@@ -58,15 +70,21 @@ class CustomerActivity : Activity() {
         setContentView(root)
         loadMenu()
     }
-    private fun loadMenu() {
+    private fun loadMenu() { renderMenu() }
+    private fun localized(obj: JSONObject, field: String): String {
+        val suffix = when(language) { "en" -> "En"; "de" -> "De"; "fr" -> "Fr"; "ru" -> "Ru"; else -> "Ar" }
+        return obj.optString(field + suffix, obj.optString(field + "Ar"))
+    }
+    private fun renderMenu() {
         try {
+            list.removeAllViews()
             val json = assets.open("menu-package.json").bufferedReader().use { it.readText() }
             val data = JSONObject(json)
             val categories = data.getJSONArray("categories")
             val items = data.getJSONArray("items")
             val names = HashMap<String,String>()
             for (i in 0 until categories.length()) {
-                val c = categories.getJSONObject(i); names[c.getString("id")] = c.optString("nameAr")
+                val c = categories.getJSONObject(i); names[c.getString("id")] = localized(c, "name")
             }
             var last = ""
             for (i in 0 until items.length()) {
@@ -86,11 +104,19 @@ class CustomerActivity : Activity() {
                         assets.open("freshly-images/" + fileName).use { stream -> setImageBitmap(android.graphics.BitmapFactory.decodeStream(stream)) }
                     } catch (_: Exception) {}
                 }
-                val title = TextView(this).apply { text = item.optString("nameAr") + "  •  " + item.optDouble("priceEgp") + " EGP"; setPadding(8,0,8,0); layoutParams = LinearLayout.LayoutParams(0,-2,1f) }
-                val add = Button(this).apply { text = "+"; setOnClickListener { val id=item.getString("id"); val old=cart[id]; cart[id]=Pair(item,(old?.second ?: 0)+1); text="+"; status.text="تمت إضافة ${item.optString("nameAr")} — الكمية ${cart[id]?.second}" } }
+                val itemName = localized(item, "name")
+                val title = TextView(this).apply { text = itemName + "  •  " + item.optDouble("priceEgp") + " EGP"; setPadding(8,0,8,0); layoutParams = LinearLayout.LayoutParams(0,-2,1f) }
+                val add = Button(this).apply { text = "+"; setOnClickListener { val id=item.getString("id"); val old=cart[id]; cart[id]=Pair(item,(old?.second ?: 0)+1); status.text=getStringStatus(itemName, cart[id]?.second ?: 1) } }
                 row.addView(image); row.addView(title); row.addView(add); list.addView(row)
             }
         } catch (e: Exception) { status.text = "تعذر تحميل قائمة المنتجات المرفقة: ${e.message}" }
+    }
+    private fun getStringStatus(name: String, quantity: Int): String = when(language) {
+        "en" -> "Added $name — quantity $quantity"
+        "de" -> "$name hinzugefügt — Menge $quantity"
+        "fr" -> "$name ajouté — quantité $quantity"
+        "ru" -> "$name добавлен — количество $quantity"
+        else -> "تمت إضافة $name — الكمية $quantity"
     }
     private fun requestAndScan() {
         val needed = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
