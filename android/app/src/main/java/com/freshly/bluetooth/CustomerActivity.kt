@@ -155,7 +155,7 @@ class CustomerActivity : Activity() {
         val g = gatt ?: return
         val c = orderCharacteristic ?: return
         if (offset >= orderBytes.size) { runOnUiThread { status.text = "تم إرسال الطلب، ننتظر تأكيد الكاشير..." }; return }
-        val max = maxOf(20, g.requestMtu(185).let { 182 })
+        val max = 20 // Safe default ATT payload; avoids assuming negotiated MTU.
         val end = minOf(offset + max, orderBytes.size)
         c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         c.value = orderBytes.copyOfRange(offset,end)
