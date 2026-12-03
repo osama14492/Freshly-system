@@ -35,7 +35,7 @@ Use UTF-8 JSON terminated by a newline. Customers send sequential acknowledged G
     {
       "id": "menu-item-id",
       "name": "Item name",
-      "quantity": 1,
+      "qty": 1,
       "price": 0,
       "currency": "EGP",
       "options": []
@@ -48,13 +48,12 @@ The customer app must build its offline menu from a versioned menu package prepa
 
 ## Acknowledgement
 
-Notify JSON only after the cashier accepts the complete order:
+The cashier sends a compact two-byte notification to fit the default BLE payload:
 
-```json
-{"version":1,"id":"<same-order-id>","accepted":true,"duplicate":false}
-```
+- `OK` — accepted, including a duplicate order ID already present in the cashier.
+- `NO` — rejected; the customer keeps the cart and can correct and resend.
 
-If the cashier already has that ID in sales or held orders, acknowledge it as accepted with `duplicate:true` and do not insert it again. On validation/storage failure return `accepted:false` with a short error code. The customer app must retain the order until it receives a positive acknowledgement; retry with the same ID.
+Customer apps save an unacknowledged order locally. If Bluetooth disconnects or the app restarts before the positive acknowledgement, they reconnect and resend the same stable order ID. The cashier deduplicates it before inserting.
 
 ## Cashier WebView bridge
 
@@ -64,12 +63,12 @@ The cashier page exposes:
 window.receiveBluetoothOrder(jsonStringOrObject)
 ```
 
-It returns `{ok, id, duplicate}` on acceptance or `{ok:false, error}` on rejection. The native Android host must call this only after complete-frame validation. The method stores accepted orders in the existing held-order localStorage data and refreshes the pending-order views. Existing Firebase paths/configuration are untouched; Bluetooth orders remain local until a separate, deliberate sync implementation is added.
+It returns `{ok, id, duplicate}` on acceptance or `{ok:false, error}` on rejection. The native Android host must call this only after complete-frame validation. The method stores accepted orders in the existing held-order localStorage data and refreshes the pending-order views. When internet returns, the cashier syncs unsynced Bluetooth orders to the existing Firebase `pendingOrders` path using a transaction and stable IDs; the existing Firebase configuration and other business data are left intact.
 
 ## Safety and acceptance criteria
 
-1. Validate version, ID, currency, total, cart length, quantities, and item fields on the native side before calling the WebView bridge.
-2. Use stable order IDs, checksums for chunked transfers, write-with-response, and application acknowledgements.
+1. The cashier page validates version, ID, currency, total, cart length, quantities, item fields, and that the total matches the line items before accepting an order.
+2. Use stable order IDs, sequential write-with-response chunks, newline framing, per-device reassembly, and application acknowledgements.
 3. Do not delete the customer's queued order until a positive cashier acknowledgement arrives.
 4. Do not claim delivery based only on BLE connection or GATT write success.
 5. Test Android cashier with Android and iPhone customers, repeated sends, disconnects mid-transfer, five clients, and cashier app restart before field use.
