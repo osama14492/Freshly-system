@@ -1,0 +1,19 @@
+name: FreshlyBluetooth
+options:
+  bundleIdPrefix: com.freshly
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  FreshlyBluetooth:
+    type: application
+    platform: iOS
+    sources:
+      - path: FreshlyBluetooth
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.freshly.bluetooth.customer
+        INFOPLIST_KEY_CFBundleDisplayName: FRESHLY Orders
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bluetooth is used to send your order to the FRESHLY cashier when internet is unavailable."
+        INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription: "Bluetooth is used to communicate with the FRESHLY cashier."
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
