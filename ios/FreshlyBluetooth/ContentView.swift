@@ -165,6 +165,7 @@ final class CashierBluetooth: NSObject, ObservableObject, CBCentralManagerDelega
     private var chunks = [Data]()
     private var chunkIndex = 0
     private var completion: (() -> Void)?
+    private var pendingOrderData: Data? = UserDefaults.standard.data(forKey: "freshly_pending_ble_order")
     @Published var status = "فعّل Bluetooth ثم ابحث عن الكاشير."
     @Published var isConnected = false
     private var notificationReady = false
@@ -190,8 +191,10 @@ final class CashierBluetooth: NSObject, ObservableObject, CBCentralManagerDelega
         isConnected = false; status = "فشل الاتصال بالكاشير."
     }
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
-        isConnected = false; orderCharacteristic = nil; ackCharacteristic = nil
-        status = "انقطع الاتصال. أعد الاتصال وأرسل الطلب."
+        isConnected = false; notificationReady = false; isBusy = false
+        orderCharacteristic = nil; ackCharacteristic = nil
+        chunks.removeAll(); chunkIndex = 0
+        status = "انقطع الاتصال. سيعاد إرسال الطلب المعلّق عند الاتصال مجدداً."
     }
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard let service = peripheral.services?.first(where: { $0.uuid == serviceID }) else { status = "خدمة الكاشير غير موجودة."; return }
@@ -211,14 +214,33 @@ final class CashierBluetooth: NSObject, ObservableObject, CBCentralManagerDelega
         notificationReady = true
         isConnected = true
         status = "متصل بالكاشير وجاهز لإرسال الطلب."
+        if let pending = pendingOrderData, let order = orderCharacteristic {
+            status = "إعادة إرسال الطلب السابق للتحقق من استلامه..."
+            startTransfer(pending, peripheral, order)
+        }
     }
     func send(_ json: String, completion: @escaping () -> Void) {
-        guard isConnected && notificationReady, let peripheral = cashier, let characteristic = orderCharacteristic,
-              let data = json.data(using: .utf8) else { status = "اتصل بالكاشير أولاً."; return }
-        var framed = data; framed.append(0x0A)
+        guard isConnected && notificationReady, let peripheral = cashier, let characteristic = orderCharacteristic else {
+            status = "اتصل بالكاشير أولاً."; return
+        }
+        let data: Data
+        if let pending = pendingOrderData {
+            data = pending
+        } else {
+            guard let fresh = json.data(using: .utf8) else { return }
+            data = fresh
+            pendingOrderData = fresh
+            UserDefaults.standard.set(fresh, forKey: "freshly_pending_ble_order")
+        }
+        self.completion = completion
+        startTransfer(data, peripheral, characteristic)
+    }
+    private func startTransfer(_ data: Data, _ peripheral: CBPeripheral, _ characteristic: CBCharacteristic) {
+        var framed = data
+        if framed.last != 0x0A { framed.append(0x0A) }
         let size = max(20, peripheral.maximumWriteValueLength(for: .withResponse))
         chunks = stride(from: 0, to: framed.count, by: size).map { framed.subdata(in: $0..<min($0 + size, framed.count)) }
-        chunkIndex = 0; isBusy = true; self.completion = completion
+        chunkIndex = 0; isBusy = true
         writeNext(peripheral, characteristic)
     }
     private func writeNext(_ peripheral: CBPeripheral, _ characteristic: CBCharacteristic) {
@@ -236,8 +258,13 @@ final class CashierBluetooth: NSObject, ObservableObject, CBCentralManagerDelega
         isBusy = false
         if result == "OK" {
             status = "تم استلام الطلب بنجاح لدى الكاشير."
+            UserDefaults.standard.removeObject(forKey: "freshly_pending_ble_order")
+            pendingOrderData = nil
             completion?(); completion = nil
         } else if result == "NO" {
-            status = "لم يقبل الكاشير الطلب. أعد المحاولة بنفس رقم الطلب."
+            status = "لم يقبل الكاشير الطلب. راجع السلة وأعد الإرسال."
+            UserDefaults.standard.removeObject(forKey: "freshly_pending_ble_order")
+            pendingOrderData = nil
+            completion = nil
         }
     }}
