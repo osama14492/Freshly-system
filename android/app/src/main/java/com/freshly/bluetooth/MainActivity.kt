@@ -30,6 +30,8 @@ class MainActivity : Activity() {
     private var advertiser: BluetoothLeAdvertiser? = null
     private var ackCharacteristic: BluetoothGattCharacteristic? = null
     private val partial = HashMap<String, StringBuilder>()
+    private val connectedClients = linkedSetOf<String>()
+    private val maxCustomers = 5
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,7 +92,18 @@ class MainActivity : Activity() {
             if (status == BluetoothGatt.GATT_SUCCESS && service.uuid == SERVICE) beginAdvertising()
         }
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
-            if (newState == BluetoothProfile.STATE_DISCONNECTED) partial.remove(device.address)
+            synchronized(connectedClients) {
+                if (newState == BluetoothProfile.STATE_CONNECTED) {
+                    if (connectedClients.size >= maxCustomers) {
+                        gattServer?.cancelConnection(device)
+                        return
+                    }
+                    connectedClients.add(device.address)
+                } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    connectedClients.remove(device.address)
+                    partial.remove(device.address)
+                }
+            }
         }
         override fun onCharacteristicWriteRequest(device: BluetoothDevice, requestId: Int, characteristic: BluetoothGattCharacteristic, preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray) {
             if (characteristic.uuid != ORDER || offset != 0) {
