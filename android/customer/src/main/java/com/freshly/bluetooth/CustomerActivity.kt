@@ -30,6 +30,7 @@ class CustomerActivity : Activity() {
     private var orderBytes = ByteArray(0)
     private var offset = 0
     private var awaitingAck = false
+    private var notificationReady = false
     private val cart = linkedMapOf<String, Pair<JSONObject, Int>>()
     private lateinit var status: TextView
     private lateinit var list: LinearLayout
@@ -151,12 +152,21 @@ class CustomerActivity : Activity() {
             val service = g.getService(serviceId)
             orderCharacteristic = service?.getCharacteristic(orderId)
             ackCharacteristic = service?.getCharacteristic(ackId)
+            notificationReady = false
             if (ackCharacteristic != null) {
                 g.setCharacteristicNotification(ackCharacteristic, true)
                 val d = ackCharacteristic?.getDescriptor(cccd)
-                if (d != null) { d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE; g.writeDescriptor(d) }
+                if (d != null) {
+                    d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                    g.writeDescriptor(d)
+                } else runOnUiThread { status.text = "تعذر تفعيل تأكيد الطلب." }
+            } else runOnUiThread { status.text = "خدمة تأكيد الطلب غير متاحة." }
+        }
+        override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, statusCode: Int) {
+            if (descriptor.uuid == cccd && statusCode == BluetoothGatt.GATT_SUCCESS) {
+                notificationReady = true
+                runOnUiThread { status.text = "متصل بالكاشير وجاهز لإرسال الطلب." }
             }
-            runOnUiThread { status.text = if (orderCharacteristic != null) "متصل بالكاشير وجاهز لإرسال الطلب." else "خدمة الطلبات غير متاحة." }
         }
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, statusCode: Int) {
             if (c.uuid != orderId || statusCode != BluetoothGatt.GATT_SUCCESS) return
@@ -171,7 +181,7 @@ class CustomerActivity : Activity() {
     private fun sendOrder() {
         val characteristic = orderCharacteristic
         if (awaitingAck) { status.text = "الطلب السابق ينتظر تأكيد الكاشير."; return }
-        if (characteristic == null || gatt == null) { status.text = "اتصل بالكاشير أولاً."; return }
+        if (characteristic == null || gatt == null || !notificationReady) { status.text = "اتصل بالكاشير وانتظر اكتمال الاتصال أولاً."; return }
         if (cart.isEmpty()) { status.text = "السلة فارغة."; return }
         val lines = JSONArray(); var total = 0.0
         cart.values.forEach { (item, qty) ->
