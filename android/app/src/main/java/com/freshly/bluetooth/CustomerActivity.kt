@@ -149,7 +149,7 @@ class CustomerActivity : Activity() {
         cart.values.forEach { (item, qty) ->
             val price = item.optDouble("priceEgp")
             total += price * qty
-            lines.put(JSONObject().put("id",item.optString("id")).put("name",item.optString("nameAr")).put("quantity",qty).put("price",price).put("currency","EGP"))
+            lines.put(JSONObject().put("id",item.optString("id")).put("name",item.optString("nameAr")).put("qty",qty).put("price",price).put("currency","EGP"))
         }
         val id = "BT-" + UUID.randomUUID().toString()
         val order = JSONObject().put("version",1).put("id",id).put("customer",customer.text.toString().ifBlank { "ضيف" }).put("date",java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(java.util.Date())).put("currency",currency).put("roomNumber",room.text.toString()).put("notes",notes.text.toString()).put("total",total).put("cart",lines)
