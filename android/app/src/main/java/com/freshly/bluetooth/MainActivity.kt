@@ -107,7 +107,6 @@ class MainActivity : Activity() {
                     } catch (_: Exception) { JSONObject().put("accepted",false).put("error","cashier_error") }
                     sendAck(device, ack)
                 }
-                }
             }
         }
         override fun onDescriptorWriteRequest(device: BluetoothDevice, requestId: Int, descriptor: BluetoothGattDescriptor, preparedWrite: Boolean, responseNeeded: Boolean, offset: Int, value: ByteArray) {
