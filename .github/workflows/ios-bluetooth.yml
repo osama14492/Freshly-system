@@ -1,0 +1,26 @@
+name: Build FRESHLY iOS customer app (simulator)
+on:
+  workflow_dispatch:
+  push:
+    branches: [offline-bluetooth-foundation]
+    paths: ['ios/**', 'customer-app/menu/menu-package.json', '.github/workflows/ios-bluetooth.yml']
+permissions:
+  contents: read
+jobs:
+  build-ios:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Compile iOS simulator app
+        working-directory: ios
+        run: xcodebuild -project FreshlyBluetooth.xcodeproj -scheme FreshlyBluetooth -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freshly-ios-simulator-app
+          path: ios/build/Build/Products/Debug-iphonesimulator/FreshlyBluetooth.app
+          retention-days: 14
