@@ -1,6 +1,6 @@
 # FRESHLY Bluetooth Offline Orders — Protocol
 
-Status: **integration contract only**. The cashier JavaScript intake bridge exists; native Android/iOS BLE transport and customer apps are not yet implemented.
+Status: Android BLE cashier/customer transport and an iOS customer transport source are present in this branch; real-device and multi-client acceptance testing remains outstanding.
 
 ## Roles
 
@@ -17,7 +17,7 @@ Use these fixed 128-bit UUIDs in both native apps:
 - Order write characteristic: `b2c8f100-7d4a-4e71-9f3a-8d0f6a100002` (Write with response)
 - Acknowledgement notify characteristic: `b2c8f100-7d4a-4e71-9f3a-8d0f6a100003` (Notify)
 
-Use UTF-8 JSON. If an order exceeds the negotiated ATT payload size, frame it into numbered chunks with a transfer ID, total chunk count, and checksum; reassemble and validate the complete JSON before passing it to the cashier. Never treat a partial write as an order.
+Use UTF-8 JSON terminated by a newline. Customers send sequential acknowledged GATT writes (20-byte safe payload chunks); the cashier reassembles each connected device's bytes until the newline and only then passes the complete JSON to the cashier page. Never treat a partial write as an order.
 
 ## Order payload
 
