@@ -19,6 +19,7 @@ struct MenuItem: Decodable, Identifiable {
     let nameDe: String
     let nameRu: String
     let available: Bool
+    let imageUrl: String
 }
 struct MenuPackage: Decodable {
     let categories: [MenuCategory]
@@ -73,6 +74,12 @@ struct ContentView: View {
                     List {
                         ForEach(p.items.filter { $0.available && (selectedCategory == "all" || $0.categoryId == selectedCategory) }) { item in
                             HStack {
+                                if let imagePath = Bundle.main.path(forResource: item.imageUrl.split(separator: "/").last.map(String.init) ?? "", ofType: nil),
+                                   let uiImage = UIImage(contentsOfFile: imagePath) {
+                                    Image(uiImage: uiImage).resizable().scaledToFill().frame(width: 62, height: 62).clipped().cornerRadius(8)
+                                } else {
+                                    Image(systemName: "cup.and.saucer").frame(width: 62, height: 62)
+                                }
                                 VStack(alignment: .leading) {
                                     Text(itemName(item)).font(.subheadline.bold())
                                     Text("\(Int(item.priceEgp)) EGP").font(.caption).foregroundStyle(.secondary)
