@@ -145,6 +145,14 @@ class CustomerActivity : Activity() {
         if (missing.isNotEmpty()) { requestPermissions(missing.toTypedArray(), 91); return }
         scan()
     }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 91 && grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+            scan()
+        } else if (requestCode == 91) {
+            status.text = "يجب السماح بصلاحية Bluetooth للبحث عن الكاشير."
+        }
+    }
     @SuppressLint("MissingPermission")
     private fun scan() {
         val adapter = manager.adapter
