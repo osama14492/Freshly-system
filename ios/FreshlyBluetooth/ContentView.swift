@@ -1,41 +1,147 @@
 import SwiftUI
 import CoreBluetooth
 
+struct MenuCategory: Decodable, Identifiable {
+    let id: String
+    let nameAr: String
+    let nameEn: String
+    let nameFr: String
+    let nameDe: String
+    let nameRu: String
+}
+struct MenuItem: Decodable, Identifiable {
+    let id: String
+    let categoryId: String
+    let priceEgp: Double
+    let nameAr: String
+    let nameEn: String
+    let nameFr: String
+    let nameDe: String
+    let nameRu: String
+    let available: Bool
+}
+struct MenuPackage: Decodable {
+    let categories: [MenuCategory]
+    let items: [MenuItem]
+}
+struct CartLine: Codable {
+    let id: String
+    let name: String
+    let quantity: Int
+    let price: Double
+    let currency: String
+}
+
 struct ContentView: View {
     @StateObject private var ble = CashierBluetooth()
-    @State private var orderJSON = """
-    {
-      "version": 1,
-      "id": "BT-CHANGE-THIS-ID",
-      "customer": "Guest",
-      "date": "YYYY-MM-DD",
-      "currency": "EGP",
-      "roomNumber": "",
-      "notes": "",
-      "total": 0,
-      "cart": []
+    @State private var package: MenuPackage? = nil
+    @State private var quantities: [String: Int] = [:]
+    @State private var selectedCategory = "all"
+    @State private var customer = ""
+    @State private var room = ""
+    @State private var notes = ""
+    @State private var language = "ar"
+    private var total: Double {
+        guard let items = package?.items else { return 0 }
+        return items.reduce(0) { sum, item in sum + item.priceEgp * Double(quantities[item.id] ?? 0) }
     }
-    """
+    private var selectedItems: [MenuItem] {
+        (package?.items ?? []).filter { (quantities[$0.id] ?? 0) > 0 }
+    }
     var body: some View {
         NavigationStack {
-            VStack(spacing: 14) {
-                Text("FRESHLY").font(.largeTitle.bold())
-                Text(ble.status).font(.footnote).multilineTextAlignment(.center)
-                TextEditor(text: $orderJSON)
-                    .font(.system(.caption, design: .monospaced))
-                    .frame(minHeight: 260)
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(.gray.opacity(0.4)))
-                Button("البحث عن كاشير FRESHLY") { ble.scan() }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(ble.isBusy)
-                Button("إرسال الطلب") { ble.send(orderJSON) }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!ble.isConnected || ble.isBusy)
-                if ble.isBusy { ProgressView() }
-                Text("احتفظ بالطلب حتى يظهر تأكيد الاستلام من الكاشير.").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-            }.padding()
-            .navigationTitle("طلب بدون إنترنت")
+            VStack(spacing: 8) {
+                HStack {
+                    Text("FRESHLY").font(.title2.bold())
+                    Spacer()
+                    Picker("Language", selection: $language) {
+                        Text("عربي").tag("ar"); Text("EN").tag("en"); Text("FR").tag("fr"); Text("DE").tag("de"); Text("RU").tag("ru")
+                    }.pickerStyle(.menu)
+                }
+                Text(ble.status).font(.caption).multilineTextAlignment(.center)
+                HStack {
+                    Button("البحث عن الكاشير") { ble.scan() }.buttonStyle(.borderedProminent)
+                    Text("بدون إنترنت").font(.caption).foregroundStyle(.secondary)
+                }
+                if let p = package {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            categoryButton("all", "الكل")
+                            ForEach(p.categories) { c in categoryButton(c.id, categoryName(c)) }
+                        }
+                    }
+                    List {
+                        ForEach(p.items.filter { $0.available && (selectedCategory == "all" || $0.categoryId == selectedCategory) }) { item in
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(itemName(item)).font(.subheadline.bold())
+                                    Text("\(Int(item.priceEgp)) EGP").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("−") { change(item, -1) }.buttonStyle(.bordered)
+                                Text("\(quantities[item.id] ?? 0)").monospacedDigit()
+                                Button("+") { change(item, 1) }.buttonStyle(.borderedProminent)
+                            }
+                        }
+                    }
+                    VStack(spacing: 6) {
+                        TextField("اسم العميل (اختياري)", text: $customer).textFieldStyle(.roundedBorder)
+                        TextField("رقم الغرفة (اختياري)", text: $room).textFieldStyle(.roundedBorder)
+                        TextField("ملاحظات / إضافات", text: $notes).textFieldStyle(.roundedBorder)
+                        HStack {
+                            Text("الإجمالي: \(Int(total)) EGP").bold()
+                            Spacer()
+                            Button("إرسال الطلب") { sendOrder() }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(selectedItems.isEmpty || !ble.isConnected || ble.isBusy)
+                        }
+                    }.padding(.horizontal, 8)
+                } else {
+                    ProgressView("تحميل المنيو المرفق...")
+                }
+            }
+            .padding(8)
+            .navigationTitle("طلب FRESHLY")
+            .onAppear(perform: loadPackage)
+        }
+    }
+    @ViewBuilder private func categoryButton(_ id: String, _ title: String) -> some View {
+        Button(title) { selectedCategory = id }.buttonStyle(.bordered).tint(selectedCategory == id ? .blue : .gray)
+    }
+    private func loadPackage() {
+        guard let url = Bundle.main.url(forResource: "menu-package", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode(MenuPackage.self, from: data) else {
+            ble.status = "ملف المنيو غير موجود داخل التطبيق."; return
+        }
+        package = decoded
+    }
+    private func categoryName(_ c: MenuCategory) -> String {
+        switch language { case "en": return c.nameEn; case "fr": return c.nameFr; case "de": return c.nameDe; case "ru": return c.nameRu; default: return c.nameAr }
+    }
+    private func itemName(_ item: MenuItem) -> String {
+        switch language { case "en": return item.nameEn; case "fr": return item.nameFr; case "de": return item.nameDe; case "ru": return item.nameRu; default: return item.nameAr }
+    }
+    private func change(_ item: MenuItem, _ delta: Int) {
+        quantities[item.id] = max(0, min(99, (quantities[item.id] ?? 0) + delta))
+    }
+    private func sendOrder() {
+        let lines = selectedItems.map { item in
+            CartLine(id: item.id, name: itemName(item), quantity: quantities[item.id] ?? 0, price: item.priceEgp, currency: "EGP")
+        }
+        let id = "BT-" + UUID().uuidString
+        let payload: [String: Any] = [
+            "version": 1, "id": id, "customer": customer.isEmpty ? "ضيف" : customer,
+            "date": ISO8601DateFormatter().string(from: Date()).prefix(10).description,
+            "currency": "EGP", "roomNumber": room, "notes": notes,
+            "total": total,
+            "cart": lines.map { ["id":$0.id,"name":$0.name,"quantity":$0.quantity,"price":$0.price,"currency":$0.currency] }
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else { return }
+        ble.send(json) {
+            quantities.removeAll()
+            customer = ""; room = ""; notes = ""
         }
     }
 }
@@ -48,92 +154,72 @@ final class CashierBluetooth: NSObject, ObservableObject, CBCentralManagerDelega
     private var cashier: CBPeripheral?
     private var orderCharacteristic: CBCharacteristic?
     private var ackCharacteristic: CBCharacteristic?
-    private var bytes = [UInt8]()
     private var chunks = [Data]()
     private var chunkIndex = 0
-    private var waitingForAck = false
-
-    @Published var status = "شغّل Bluetooth واقترب من جهاز الكاشير."
+    private var completion: (() -> Void)?
+    @Published var status = "فعّل Bluetooth ثم ابحث عن الكاشير."
     @Published var isConnected = false
     @Published var isBusy = false
 
-    override init() {
-        super.init()
-        central = CBCentralManager(delegate: self, queue: .main)
-    }
+    override init() { super.init(); central = CBCentralManager(delegate: self, queue: .main) }
     func scan() {
-        guard central.state == .poweredOn else { status = "فعّل Bluetooth أولاً."; return }
+        guard central.state == .poweredOn else { status = "Bluetooth غير متاح."; return }
         status = "جارٍ البحث عن كاشير FRESHLY..."
-        central.scanForPeripherals(withServices: [serviceID], options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+        central.scanForPeripherals(withServices: [serviceID], options: nil)
     }
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        if central.state != .poweredOn { status = "Bluetooth غير متاح أو مغلق." }
-        else { status = "Bluetooth جاهز. اضغط البحث عن الكاشير." }
+        if central.state != .poweredOn { status = "فعّل Bluetooth أولاً." }
     }
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String : Any], rssi RSSI: NSNumber) {
-        self.cashier = peripheral
-        central.stopScan()
-        peripheral.delegate = self
-        status = "تم العثور على الكاشير، جارٍ الاتصال..."
-        central.connect(peripheral)
+        cashier = peripheral; central.stopScan(); peripheral.delegate = self
+        status = "تم العثور على الكاشير، جارٍ الاتصال..."; central.connect(peripheral)
     }
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        isConnected = true
-        status = "متصل بالكاشير. يمكنك إرسال الطلب."
-        peripheral.discoverServices([serviceID])
+        isConnected = true; status = "متصل بالكاشير."; peripheral.discoverServices([serviceID])
     }
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
-        isConnected = false; status = "فشل الاتصال. حاول الاقتراب من الكاشير."
+        isConnected = false; status = "فشل الاتصال بالكاشير."
     }
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         isConnected = false; orderCharacteristic = nil; ackCharacteristic = nil
-        status = "انقطع الاتصال. أعد الاتصال وأرسل نفس رقم الطلب."
+        status = "انقطع الاتصال. أعد الاتصال وأرسل الطلب."
     }
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
         guard let service = peripheral.services?.first(where: { $0.uuid == serviceID }) else { status = "خدمة الكاشير غير موجودة."; return }
         peripheral.discoverCharacteristics([orderID, ackID], for: service)
     }
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
-        for characteristic in service.characteristics ?? [] {
-            if characteristic.uuid == orderID { orderCharacteristic = characteristic }
-            if characteristic.uuid == ackID { ackCharacteristic = characteristic; peripheral.setNotifyValue(true, for: characteristic) }
+        for c in service.characteristics ?? [] {
+            if c.uuid == orderID { orderCharacteristic = c }
+            if c.uuid == ackID { ackCharacteristic = c; peripheral.setNotifyValue(true, for: c) }
         }
-        if orderCharacteristic != nil && ackCharacteristic != nil { status = "جاهز للإرسال." }
+        status = "جاهز لإرسال الطلب." 
     }
-    func send(_ json: String) {
-        guard let peripheral = cashier, let characteristic = orderCharacteristic else { status = "اتصل بالكاشير أولاً."; return }
-        guard let data = json.data(using: .utf8), let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let id = object["id"] as? String, !id.isEmpty, let cart = object["cart"] as? [Any], !cart.isEmpty else {
-            status = "بيانات الطلب غير صحيحة أو السلة فارغة."; return
-        }
-        var framed = data
-        framed.append(0x0A)
-        let maxBytes = max(20, peripheral.maximumWriteValueLength(for: .withResponse))
-        chunks = stride(from: 0, to: framed.count, by: maxBytes).map { start in
-            framed.subdata(in: start..<min(start + maxBytes, framed.count))
-        }
-        chunkIndex = 0
-        waitingForAck = true
-        isBusy = true
-        status = "جارٍ إرسال الطلب..."
-        writeNextChunk(peripheral, characteristic)
+    func send(_ json: String, completion: @escaping () -> Void) {
+        guard let peripheral = cashier, let characteristic = orderCharacteristic,
+              let data = json.data(using: .utf8) else { status = "اتصل بالكاشير أولاً."; return }
+        var framed = data; framed.append(0x0A)
+        let size = max(20, peripheral.maximumWriteValueLength(for: .withResponse))
+        chunks = stride(from: 0, to: framed.count, by: size).map { framed.subdata(in: $0..<min($0 + size, framed.count)) }
+        chunkIndex = 0; isBusy = true; self.completion = completion
+        writeNext(peripheral, characteristic)
     }
-    private func writeNextChunk(_ peripheral: CBPeripheral, _ characteristic: CBCharacteristic) {
-        guard chunkIndex < chunks.count else { status = "تم إرسال البيانات، في انتظار تأكيد الكاشير..."; return }
+    private func writeNext(_ peripheral: CBPeripheral, _ characteristic: CBCharacteristic) {
+        guard chunkIndex < chunks.count else { status = "أُرسل الطلب، في انتظار تأكيد الكاشير..."; return }
         peripheral.writeValue(chunks[chunkIndex], for: characteristic, type: .withResponse)
     }
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
         guard characteristic.uuid == orderID else { return }
-        if let error = error { isBusy = false; status = "تعذر الإرسال: \(error.localizedDescription)"; return }
-        chunkIndex += 1
-        writeNextChunk(peripheral, characteristic)
+        if error != nil { isBusy = false; status = "فشل إرسال الطلب؛ أعد المحاولة."; return }
+        chunkIndex += 1; writeNext(peripheral, characteristic)
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard characteristic.uuid == ackID, let data = characteristic.value,
               let ack = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
-        let accepted = ack["accepted"] as? Bool ?? false
-        isBusy = false; waitingForAck = false
-        if accepted { status = "تم استلام الطلب بنجاح. رقم الطلب: \(ack["id"] ?? "")" }
-        else { status = "الكاشير لم يقبل الطلب. أعد المحاولة بنفس رقم الطلب." }
+        isBusy = false
+        if ack["accepted"] as? Bool == true {
+            status = "تم استلام الطلب بنجاح. رقم الطلب: \(ack["id"] ?? "")"
+            completion?(); completion = nil
+        } else { status = "لم يقبل الكاشير الطلب. أعد المحاولة بنفس رقم الطلب." }
     }
 }
