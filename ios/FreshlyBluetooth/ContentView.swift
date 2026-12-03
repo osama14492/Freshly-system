@@ -97,7 +97,7 @@ struct ContentView: View {
                         TextField(ui("Room number (optional)", "رقم الغرفة (اختياري)"), text: $room).textFieldStyle(.roundedBorder)
                         TextField(ui("Notes / Add-ons", "ملاحظات / إضافات"), text: $notes).textFieldStyle(.roundedBorder)
                         HStack {
-                            Text("الإجمالي: \(Int(total)) EGP").bold()
+                            Text("\(ui("Total", "الإجمالي")): \(Int(total)) EGP").bold()
                             Spacer()
                             Button(ui("Send order", "إرسال الطلب")) { sendOrder() }
                                 .buttonStyle(.borderedProminent)
@@ -131,13 +131,13 @@ struct ContentView: View {
         switch language {
         case "en": return english
         case "de":
-            let values = ["Language":"Sprache","Find cashier":"Kasse suchen","Offline":"Offline","All":"Alle","Customer name (optional)":"Kundenname (optional)","Room number (optional)":"Zimmernummer (optional)","Notes / Add-ons":"Notizen / Zusätze","Send order":"Bestellung senden","Loading offline menu...":"Offline-Menü wird geladen...","FRESHLY Order":"FRESHLY Bestellung"]
+            let values = ["Language":"Sprache","Find cashier":"Kasse suchen","Offline":"Offline","All":"Alle","Total":"Gesamt","Customer name (optional)":"Kundenname (optional)","Room number (optional)":"Zimmernummer (optional)","Notes / Add-ons":"Notizen / Zusätze","Send order":"Bestellung senden","Loading offline menu...":"Offline-Menü wird geladen...","FRESHLY Order":"FRESHLY Bestellung"]
             return values[english] ?? arabic
         case "fr":
-            let values = ["Language":"Langue","Find cashier":"Trouver la caisse","Offline":"Hors ligne","All":"Tout","Customer name (optional)":"Nom du client (facultatif)","Room number (optional)":"Numéro de chambre (facultatif)","Notes / Add-ons":"Notes / suppléments","Send order":"Envoyer la commande","Loading offline menu...":"Chargement du menu hors ligne...","FRESHLY Order":"Commande FRESHLY"]
+            let values = ["Language":"Langue","Find cashier":"Trouver la caisse","Offline":"Hors ligne","All":"Tout","Total":"Total","Customer name (optional)":"Nom du client (facultatif)","Room number (optional)":"Numéro de chambre (facultatif)","Notes / Add-ons":"Notes / suppléments","Send order":"Envoyer la commande","Loading offline menu...":"Chargement du menu hors ligne...","FRESHLY Order":"Commande FRESHLY"]
             return values[english] ?? arabic
         case "ru":
-            let values = ["Language":"Язык","Find cashier":"Найти кассу","Offline":"Офлайн","All":"Все","Customer name (optional)":"Имя клиента (необязательно)","Room number (optional)":"Номер комнаты (необязательно)","Notes / Add-ons":"Примечания / добавки","Send order":"Отправить заказ","Loading offline menu...":"Загрузка офлайн-меню...","FRESHLY Order":"Заказ FRESHLY"]
+            let values = ["Language":"Язык","Find cashier":"Найти кассу","Offline":"Офлайн","All":"Все","Total":"Итого","Customer name (optional)":"Имя клиента (необязательно)","Room number (optional)":"Номер комнаты (необязательно)","Notes / Add-ons":"Примечания / добавки","Send order":"Отправить заказ","Loading offline menu...":"Загрузка офлайн-меню...","FRESHLY Order":"Заказ FRESHLY"]
             return values[english] ?? arabic
         default: return arabic
         }
