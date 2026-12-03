@@ -107,8 +107,28 @@ class CustomerActivity : Activity() {
                 }
                 val itemName = localized(item, "name")
                 val title = TextView(this).apply { text = itemName + "  •  " + item.optDouble("priceEgp") + " EGP"; setPadding(8,0,8,0); layoutParams = LinearLayout.LayoutParams(0,-2,1f) }
-                val add = Button(this).apply { text = "+"; setOnClickListener { val id=item.getString("id"); val old=cart[id]; cart[id]=Pair(item,(old?.second ?: 0)+1); status.text=getStringStatus(itemName, cart[id]?.second ?: 1) } }
-                row.addView(image); row.addView(title); row.addView(add); list.addView(row)
+                val count = TextView(this).apply { text = (cart[item.getString("id")]?.second ?: 0).toString(); setPadding(6,0,6,0) }
+                val minus = Button(this).apply {
+                    text = "−"
+                    setOnClickListener {
+                        val id = item.getString("id")
+                        val oldQty = cart[id]?.second ?: 0
+                        if (oldQty <= 1) cart.remove(id) else cart[id] = Pair(item, oldQty - 1)
+                        count.text = (cart[id]?.second ?: 0).toString()
+                        status.text = getStringStatus(itemName, cart[id]?.second ?: 0)
+                    }
+                }
+                val add = Button(this).apply {
+                    text = "+"
+                    setOnClickListener {
+                        val id = item.getString("id")
+                        val oldQty = cart[id]?.second ?: 0
+                        cart[id] = Pair(item, oldQty + 1)
+                        count.text = (oldQty + 1).toString()
+                        status.text = getStringStatus(itemName, oldQty + 1)
+                    }
+                }
+                row.addView(image); row.addView(title); row.addView(minus); row.addView(count); row.addView(add); list.addView(row)
             }
         } catch (e: Exception) { status.text = "تعذر تحميل قائمة المنتجات المرفقة: ${e.message}" }
     }
@@ -187,7 +207,7 @@ class CustomerActivity : Activity() {
         cart.values.forEach { (item, qty) ->
             val price = item.optDouble("priceEgp")
             total += price * qty
-            lines.put(JSONObject().put("id",item.optString("id")).put("name",item.optString("nameAr")).put("qty",qty).put("price",price).put("currency","EGP"))
+            lines.put(JSONObject().put("id",item.optString("id")).put("name",localized(item, "name")).put("qty",qty).put("price",price).put("currency","EGP"))
         }
         val id = "BT-" + UUID.randomUUID().toString()
         val order = JSONObject().put("version",1).put("id",id).put("customer",customer.text.toString().ifBlank { "ضيف" }).put("date",java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(java.util.Date())).put("currency",currency).put("roomNumber",room.text.toString()).put("notes",notes.text.toString()).put("total",total).put("cart",lines)
