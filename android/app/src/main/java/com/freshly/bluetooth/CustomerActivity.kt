@@ -18,6 +18,7 @@ import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 import android.util.Base64
 import java.util.UUID
+import java.util.Locale
 
 class CustomerActivity : Activity() {
     private val serviceId = UUID.fromString("b2c8f100-7d4a-4e71-9f3a-8d0f6a100001")
@@ -40,6 +41,7 @@ class CustomerActivity : Activity() {
     private lateinit var notes: EditText
     private lateinit var sendButton: Button
     private lateinit var scanButton: Button
+    private lateinit var totalView: TextView
     private var currency = "EGP"
     private var rate = 50.0
     private var language = "ar"
@@ -65,6 +67,7 @@ class CustomerActivity : Activity() {
         customer = EditText(this); root.addView(customer)
         room = EditText(this); root.addView(room)
         notes = EditText(this); root.addView(notes)
+        totalView = TextView(this).apply { textSize = 17f; setPadding(4,8,4,8) }; root.addView(totalView)
         val scroll = ScrollView(this)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(list); root.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
@@ -83,11 +86,11 @@ class CustomerActivity : Activity() {
     }
     private fun ui(key: String, arabic: String): String {
         val values = when(language) {
-            "en" -> mapOf("title" to "FRESHLY — Offline ordering", "customer" to "Customer name", "room" to "Room number (optional)", "notes" to "Notes / Add-ons", "send" to "Send order to cashier via Bluetooth", "scan" to "Find cashier")
-            "de" -> mapOf("title" to "FRESHLY — Offline-Bestellung", "customer" to "Kundenname", "room" to "Zimmernummer (optional)", "notes" to "Notizen / Zusätze", "send" to "Bestellung per Bluetooth an Kasse senden", "scan" to "Kasse suchen")
-            "fr" -> mapOf("title" to "FRESHLY — Commande hors ligne", "customer" to "Nom du client", "room" to "Numéro de chambre (facultatif)", "notes" to "Notes / suppléments", "send" to "Envoyer la commande par Bluetooth", "scan" to "Trouver la caisse")
-            "ru" -> mapOf("title" to "FRESHLY — Офлайн-заказ", "customer" to "Имя клиента", "room" to "Номер комнаты (необязательно)", "notes" to "Примечания / добавки", "send" to "Отправить заказ по Bluetooth", "scan" to "Найти кассу")
-            else -> mapOf("title" to "FRESHLY — طلب بدون إنترنت", "customer" to "اسم العميل", "room" to "رقم الغرفة (اختياري)", "notes" to "ملاحظات / إضافات", "send" to "إرسال الطلب للكاشير عبر Bluetooth", "scan" to "البحث عن الكاشير")
+            "en" -> mapOf("title" to "FRESHLY — Offline ordering", "customer" to "Customer name", "room" to "Room number (optional)", "notes" to "Notes / Add-ons", "send" to "Send order to cashier via Bluetooth", "scan" to "Find cashier", "total" to "Total")
+            "de" -> mapOf("title" to "FRESHLY — Offline-Bestellung", "customer" to "Kundenname", "room" to "Zimmernummer (optional)", "notes" to "Notizen / Zusätze", "send" to "Bestellung per Bluetooth an Kasse senden", "scan" to "Kasse suchen", "total" to "Gesamt")
+            "fr" -> mapOf("title" to "FRESHLY — Commande hors ligne", "customer" to "Nom du client", "room" to "Numéro de chambre (facultatif)", "notes" to "Notes / suppléments", "send" to "Envoyer la commande par Bluetooth", "scan" to "Trouver la caisse", "total" to "Total")
+            "ru" -> mapOf("title" to "FRESHLY — Офлайн-заказ", "customer" to "Имя клиента", "room" to "Номер комнаты (необязательно)", "notes" to "Примечания / добавки", "send" to "Отправить заказ по Bluetooth", "scan" to "Найти кассу", "total" to "Итого")
+            else -> mapOf("title" to "FRESHLY — طلب بدون إنترنت", "customer" to "اسم العميل", "room" to "رقم الغرفة (اختياري)", "notes" to "ملاحظات / إضافات", "send" to "إرسال الطلب للكاشير عبر Bluetooth", "scan" to "البحث عن الكاشير", "total" to "الإجمالي")
         }
         return values[key] ?: arabic
     }
@@ -98,6 +101,7 @@ class CustomerActivity : Activity() {
         notes.hint = ui("notes", "ملاحظات / إضافات")
         sendButton.text = ui("send", "إرسال الطلب للكاشير عبر Bluetooth")
         scanButton.text = ui("scan", "البحث عن الكاشير")
+        updateTotal()
     }
     private fun loadMenu() { renderMenu() }
     private fun localized(obj: JSONObject, field: String): String {
@@ -144,6 +148,7 @@ class CustomerActivity : Activity() {
                         if (oldQty <= 1) cart.remove(id) else cart[id] = Pair(item, oldQty - 1)
                         count.text = (cart[id]?.second ?: 0).toString()
                         status.text = getStringStatus(itemName, cart[id]?.second ?: 0)
+                        updateTotal()
                     }
                 }
                 val add = Button(this).apply {
@@ -154,11 +159,18 @@ class CustomerActivity : Activity() {
                         cart[id] = Pair(item, oldQty + 1)
                         count.text = (oldQty + 1).toString()
                         status.text = getStringStatus(itemName, oldQty + 1)
+                        updateTotal()
                     }
                 }
                 row.addView(image); row.addView(title); row.addView(minus); row.addView(count); row.addView(add); list.addView(row)
             }
         } catch (e: Exception) { status.text = "تعذر تحميل قائمة المنتجات المرفقة: ${e.message}" }
+    }
+    private fun updateTotal() {
+        if (!::totalView.isInitialized) return
+        val total = cart.values.sumOf { it.first.optDouble("priceEgp") * it.second }
+        val amount = if (total % 1.0 == 0.0) total.toInt().toString() else String.format(Locale.US, "%.2f", total)
+        totalView.text = "${ui("total", "الإجمالي")}: $amount EGP"
     }
     private fun getStringStatus(name: String, quantity: Int): String = when(language) {
         "en" -> "Added $name — quantity $quantity"
@@ -291,6 +303,7 @@ class CustomerActivity : Activity() {
                 orderBytes = ByteArray(0)
                 status.text = "تم استلام الطلب بنجاح لدى الكاشير."
                 cart.clear()
+                updateTotal()
             } else if (result == "NO") {
                 awaitingAck = false
                 getSharedPreferences("freshly_customer_ble", MODE_PRIVATE).edit().remove("pending_order").apply()
