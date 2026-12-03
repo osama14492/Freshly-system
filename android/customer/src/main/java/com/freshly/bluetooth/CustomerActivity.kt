@@ -49,7 +49,7 @@ class CustomerActivity : Activity() {
         super.onCreate(savedInstanceState)
         manager = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14,14,14,14) }
-        status = TextView(this).apply { text = ui("FRESHLY — Offline ordering", "FRESHLY — طلب بدون إنترنت"); textSize = 18f }
+        status = TextView(this).apply { text = ui("title", "FRESHLY — طلب بدون إنترنت"); textSize = 18f }
         root.addView(status)
         val languagePicker = Spinner(this)
         languagePicker.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, arrayOf("العربية", "English", "Deutsch", "Français", "Русский"))
@@ -92,6 +92,7 @@ class CustomerActivity : Activity() {
         return values[key] ?: arabic
     }
     private fun applyUiLabels() {
+        if (!notificationReady && !awaitingAck) status.text = ui("title", "FRESHLY — طلب بدون إنترنت")
         customer.hint = ui("customer", "اسم العميل")
         room.hint = ui("room", "رقم الغرفة (اختياري)")
         notes.hint = ui("notes", "ملاحظات / إضافات")
