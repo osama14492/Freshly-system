@@ -56,19 +56,19 @@ struct ContentView: View {
                 HStack {
                     Text("FRESHLY").font(.title2.bold())
                     Spacer()
-                    Picker("Language", selection: $language) {
+                    Picker(ui("Language", "اللغة"), selection: $language) {
                         Text("عربي").tag("ar"); Text("EN").tag("en"); Text("FR").tag("fr"); Text("DE").tag("de"); Text("RU").tag("ru")
                     }.pickerStyle(.menu)
                 }
                 Text(ble.status).font(.caption).multilineTextAlignment(.center)
                 HStack {
-                    Button("البحث عن الكاشير") { ble.scan() }.buttonStyle(.borderedProminent)
-                    Text("بدون إنترنت").font(.caption).foregroundStyle(.secondary)
+                    Button(ui("Find cashier", "البحث عن الكاشير")) { ble.scan() }.buttonStyle(.borderedProminent)
+                    Text(ui("Offline", "بدون إنترنت")).font(.caption).foregroundStyle(.secondary)
                 }
                 if let p = package {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack {
-                            categoryButton("all", "الكل")
+                            categoryButton("all", ui("All", "الكل"))
                             ForEach(p.categories) { c in categoryButton(c.id, categoryName(c)) }
                         }
                     }
@@ -93,23 +93,23 @@ struct ContentView: View {
                         }
                     }
                     VStack(spacing: 6) {
-                        TextField("اسم العميل (اختياري)", text: $customer).textFieldStyle(.roundedBorder)
-                        TextField("رقم الغرفة (اختياري)", text: $room).textFieldStyle(.roundedBorder)
-                        TextField("ملاحظات / إضافات", text: $notes).textFieldStyle(.roundedBorder)
+                        TextField(ui("Customer name (optional)", "اسم العميل (اختياري)"), text: $customer).textFieldStyle(.roundedBorder)
+                        TextField(ui("Room number (optional)", "رقم الغرفة (اختياري)"), text: $room).textFieldStyle(.roundedBorder)
+                        TextField(ui("Notes / Add-ons", "ملاحظات / إضافات"), text: $notes).textFieldStyle(.roundedBorder)
                         HStack {
                             Text("الإجمالي: \(Int(total)) EGP").bold()
                             Spacer()
-                            Button("إرسال الطلب") { sendOrder() }
+                            Button(ui("Send order", "إرسال الطلب")) { sendOrder() }
                                 .buttonStyle(.borderedProminent)
                                 .disabled(selectedItems.isEmpty || !ble.isConnected || ble.isBusy)
                         }
                     }.padding(.horizontal, 8)
                 } else {
-                    ProgressView("تحميل المنيو المرفق...")
+                    ProgressView(ui("Loading offline menu...", "تحميل المنيو المرفق..."))
                 }
             }
             .padding(8)
-            .navigationTitle("طلب FRESHLY")
+            .navigationTitle(ui("FRESHLY Order", "طلب FRESHLY"))
             .onAppear(perform: loadPackage)
         }
     }
@@ -126,6 +126,21 @@ struct ContentView: View {
     }
     private func categoryName(_ c: MenuCategory) -> String {
         switch language { case "en": return c.nameEn; case "fr": return c.nameFr; case "de": return c.nameDe; case "ru": return c.nameRu; default: return c.nameAr }
+    }
+    private func ui(_ english: String, _ arabic: String) -> String {
+        switch language {
+        case "en": return english
+        case "de":
+            let values = ["Language":"Sprache","Find cashier":"Kasse suchen","Offline":"Offline","All":"Alle","Customer name (optional)":"Kundenname (optional)","Room number (optional)":"Zimmernummer (optional)","Notes / Add-ons":"Notizen / Zusätze","Send order":"Bestellung senden","Loading offline menu...":"Offline-Menü wird geladen...","FRESHLY Order":"FRESHLY Bestellung"]
+            return values[english] ?? arabic
+        case "fr":
+            let values = ["Language":"Langue","Find cashier":"Trouver la caisse","Offline":"Hors ligne","All":"Tout","Customer name (optional)":"Nom du client (facultatif)","Room number (optional)":"Numéro de chambre (facultatif)","Notes / Add-ons":"Notes / suppléments","Send order":"Envoyer la commande","Loading offline menu...":"Chargement du menu hors ligne...","FRESHLY Order":"Commande FRESHLY"]
+            return values[english] ?? arabic
+        case "ru":
+            let values = ["Language":"Язык","Find cashier":"Найти кассу","Offline":"Офлайн","All":"Все","Customer name (optional)":"Имя клиента (необязательно)","Room number (optional)":"Номер комнаты (необязательно)","Notes / Add-ons":"Примечания / добавки","Send order":"Отправить заказ","Loading offline menu...":"Загрузка офлайн-меню...","FRESHLY Order":"Заказ FRESHLY"]
+            return values[english] ?? arabic
+        default: return arabic
+        }
     }
     private func itemName(_ item: MenuItem) -> String {
         switch language { case "en": return item.nameEn; case "fr": return item.nameFr; case "de": return item.nameDe; case "ru": return item.nameRu; default: return item.nameAr }
