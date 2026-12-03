@@ -17,5 +17,6 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: FRESHLY Orders
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bluetooth is used to send your order to the FRESHLY cashier when internet is unavailable."
         INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription: "Bluetooth is used to communicate with the FRESHLY cashier."
+        GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
