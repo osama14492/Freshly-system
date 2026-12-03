@@ -169,6 +169,8 @@
   .invoice-selected-details .detail-total { display:flex; justify-content:space-between; font-weight:900; color:var(--gold-main); padding-top:7px; }
   .lookup-result { padding:5px 7px !important; }
 </style>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#151922">
 </head>
 <body>
 
@@ -1209,7 +1211,28 @@ document.addEventListener('DOMContentLoaded', () => {
         table{width:100%;border-collapse:collapse;font-size:12px} th,td{border:1px solid #bbb;padding:7px;text-align:right;color:#111!important}
         th{font-weight:bold} .data-table{width:100%} .data-table th,.data-table td{border:1px solid #bbb}
         @media print{body{margin:10mm}.panel-box{break-inside:avoid}}
-      </style></head><body>${printable.outerHTML}</body></html>`);
+      </style></head><body>${printable.outerHTML}
+<script>
+// Offline shell: preserves all existing localStorage data and Firebase behavior.
+(function(){
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('./sw.js').catch(function(err){ console.warn('Offline shell registration:', err); });
+    });
+  }
+  function showConnection(){
+    let el=document.getElementById('freshlyConnectionStatus');
+    if(!el){el=document.createElement('div');el.id='freshlyConnectionStatus';el.style.cssText='position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:10000;padding:6px 12px;border-radius:20px;font:700 12px Segoe UI,Tahoma,sans-serif;box-shadow:0 2px 10px #0005;';document.body.appendChild(el);}
+    const online=navigator.onLine;
+    el.textContent=online?'● متصل بالإنترنت':'● وضع دون إنترنت — الطلبات المحلية محفوظة';
+    el.style.background=online?'#d1fae5':'#fff3cd';el.style.color=online?'#065f46':'#7c4a03';
+    el.style.display=online?'none':'block';
+  }
+  window.addEventListener('online',showConnection);window.addEventListener('offline',showConnection);
+  document.addEventListener('DOMContentLoaded',showConnection);
+})();
+</script>
+</body></html>`);
     printWindow.document.close();
     // تشغيل الطباعة بعد اكتمال بناء صفحة التقرير في نافذة الطباعة.
     setTimeout(() => {
