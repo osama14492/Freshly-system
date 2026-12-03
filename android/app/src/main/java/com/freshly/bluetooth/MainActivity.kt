@@ -99,12 +99,14 @@ class MainActivity : Activity() {
             partial.remove(device.address)
             val json = text.trim()
             runOnUiThread {
-                web?.evaluateJavascript("(function(){try{return JSON.stringify(window.receiveBluetoothOrder(\u0024{JSONObject.quote(json)}));}catch(e){return JSON.stringify({ok:false,error:'bridge_error'});}})();") { result ->
+                web?.evaluateJavascript("(function(){try{return JSON.stringify(window.receiveBluetoothOrder(" + JSONObject.quote(json) + "));}catch(e){return JSON.stringify({ok:false,error:'bridge_error'});}})();") { result ->
                     val ack = try {
-                        val decoded = org.json.JSONTokener(result.trim('"').replace("\\\\\"", "\"")).nextValue()
-                        if (decoded is JSONObject) JSONObject().put("version",1).put("id", JSONObject(json).optString("id")).put("accepted",decoded.optBoolean("ok")).put("duplicate",decoded.optBoolean("duplicate")).put("error",decoded.optString("error")) else JSONObject().put("accepted",false).put("error","bad_ack")
+                        val decoded = org.json.JSONTokener(result).nextValue()
+                        val obj = JSONObject(decoded.toString())
+                        JSONObject().put("version",1).put("id", JSONObject(json).optString("id")).put("accepted",obj.optBoolean("ok")).put("duplicate",obj.optBoolean("duplicate")).put("error",obj.optString("error"))
                     } catch (_: Exception) { JSONObject().put("accepted",false).put("error","cashier_error") }
                     sendAck(device, ack)
+                }
                 }
             }
         }
