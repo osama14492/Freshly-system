@@ -898,7 +898,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.updateLocalOrderStatus = function(id,status) {
     const allowed=['pending','preparing','ready','delivered']; if(!allowed.includes(status)) return;
-    const order=state.held.find(o=>o.id===id); if(order){order.status=status;order.updatedAt=new Date().toISOString();persistState();renderHeldOrders();renderHomeOrderStatus();}
+    const order=state.held.find(o=>o.id===id);
+    if(order){
+      order.status=status; order.updatedAt=new Date().toISOString(); persistState();
+      if(order.source==='bluetooth' && order.syncedToFirebase && navigator.onLine){
+        const update={status,updatedAt:order.updatedAt};
+        rtdb.ref('pendingOrders/'+id).update(update).catch(()=>{});
+        rtdb.ref('orderTracking/'+id).update(update).catch(()=>{});
+      }
+      renderHeldOrders(); renderHomeOrderStatus();
+    }
   };
   window.saveOrderComment = function(id,comment) {
     const order=state.held.find(o=>o.id===id); if(order){order.comment=String(comment||'').trim();persistState();}
