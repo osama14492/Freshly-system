@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [offline-bluetooth-foundation]
-    paths: ['android/**', '.github/workflows/android-bluetooth.yml']
+    paths: ['android/**', 'index.html', 'customer-app/**', '.github/workflows/android-bluetooth.yml']
 permissions:
   contents: read
 jobs:
