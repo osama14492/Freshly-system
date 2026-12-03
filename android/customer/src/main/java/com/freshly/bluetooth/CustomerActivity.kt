@@ -16,6 +16,7 @@ import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
+import android.util.Base64
 import java.util.UUID
 
 class CustomerActivity : Activity() {
@@ -70,6 +71,11 @@ class CustomerActivity : Activity() {
         root.addView(scan); scan.setOnClickListener { requestAndScan() }
         setContentView(root)
         loadMenu()
+        val saved = getSharedPreferences("freshly_customer_ble", MODE_PRIVATE).getString("pending_order", null)
+        if (!saved.isNullOrBlank()) {
+            orderBytes = try { Base64.decode(saved, Base64.DEFAULT) } catch (_: Exception) { ByteArray(0) }
+            if (orderBytes.isNotEmpty()) status.text = "يوجد طلب لم يصل تأكيده بعد؛ اتصل بالكاشير لإعادة الإرسال."
+        }
     }
     private fun loadMenu() { renderMenu() }
     private fun localized(obj: JSONObject, field: String): String {
@@ -174,7 +180,12 @@ class CustomerActivity : Activity() {
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, statusCode: Int, newState: Int) {
             if (newState == BluetoothProfile.STATE_CONNECTED) { g.discoverServices() }
-            else if (newState == BluetoothProfile.STATE_DISCONNECTED) runOnUiThread { status.text = "انقطع الاتصال بالكاشير." }
+            else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                notificationReady = false
+                awaitingAck = false
+                offset = 0
+                runOnUiThread { status.text = "انقطع الاتصال. سيعاد إرسال الطلب المعلّق عند الاتصال مجدداً." }
+            }
         }
         override fun onServicesDiscovered(g: BluetoothGatt, statusCode: Int) {
             val service = g.getService(serviceId)
@@ -193,7 +204,15 @@ class CustomerActivity : Activity() {
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, statusCode: Int) {
             if (descriptor.uuid == cccd && statusCode == BluetoothGatt.GATT_SUCCESS) {
                 notificationReady = true
-                runOnUiThread { status.text = "متصل بالكاشير وجاهز لإرسال الطلب." }
+                runOnUiThread {
+                    status.text = "متصل بالكاشير وجاهز لإرسال الطلب."
+                    if (orderBytes.isNotEmpty() && !awaitingAck) {
+                        awaitingAck = true
+                        offset = 0
+                        status.text = "إعادة إرسال الطلب السابق للتحقق من استلامه..."
+                        writeNext()
+                    }
+                }
             }
         }
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, statusCode: Int) {
@@ -210,6 +229,10 @@ class CustomerActivity : Activity() {
         val characteristic = orderCharacteristic
         if (awaitingAck) { status.text = "الطلب السابق ينتظر تأكيد الكاشير."; return }
         if (characteristic == null || gatt == null || !notificationReady) { status.text = "اتصل بالكاشير وانتظر اكتمال الاتصال أولاً."; return }
+        if (orderBytes.isNotEmpty()) {
+            if (!notificationReady) { status.text = "اتصل بالكاشير أولاً."; return }
+            awaitingAck = true; offset = 0; writeNext(); return
+        }
         if (cart.isEmpty()) { status.text = "السلة فارغة."; return }
         val lines = JSONArray(); var total = 0.0
         cart.values.forEach { (item, qty) ->
@@ -220,6 +243,7 @@ class CustomerActivity : Activity() {
         val id = "BT-" + UUID.randomUUID().toString()
         val order = JSONObject().put("version",1).put("id",id).put("customer",customer.text.toString().ifBlank { "ضيف" }).put("date",java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(java.util.Date())).put("currency",currency).put("roomNumber",room.text.toString()).put("notes",notes.text.toString()).put("total",total).put("cart",lines)
         orderBytes = (order.toString() + "\n").toByteArray(StandardCharsets.UTF_8)
+        getSharedPreferences("freshly_customer_ble", MODE_PRIVATE).edit().putString("pending_order", Base64.encodeToString(orderBytes, Base64.NO_WRAP)).apply()
         offset = 0
         awaitingAck = true
         status.text = "جارٍ إرسال الطلب..."
@@ -239,8 +263,18 @@ class CustomerActivity : Activity() {
     private fun handleAck(data: ByteArray) {
         val result = String(data, StandardCharsets.UTF_8).trim()
         runOnUiThread {
-            if (result == "OK") { awaitingAck = false; status.text = "تم استلام الطلب بنجاح لدى الكاشير."; cart.clear() }
-            else if (result == "NO") { awaitingAck = false; status.text = "لم يقبل الكاشير الطلب. احتفظ بالسلة وأعد المحاولة." }
+            if (result == "OK") {
+                awaitingAck = false
+                getSharedPreferences("freshly_customer_ble", MODE_PRIVATE).edit().remove("pending_order").apply()
+                orderBytes = ByteArray(0)
+                status.text = "تم استلام الطلب بنجاح لدى الكاشير."
+                cart.clear()
+            } else if (result == "NO") {
+                awaitingAck = false
+                getSharedPreferences("freshly_customer_ble", MODE_PRIVATE).edit().remove("pending_order").apply()
+                orderBytes = ByteArray(0)
+                status.text = "لم يقبل الكاشير الطلب. راجع السلة وأعد الإرسال."
+            }
         }
     }
     @SuppressLint("MissingPermission")
