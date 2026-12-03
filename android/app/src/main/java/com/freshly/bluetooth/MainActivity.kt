@@ -35,8 +35,10 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val status = TextView(this).apply { text = "FRESHLY — كاشير Bluetooth"; textSize = 20f; setPadding(18,18,18,12) }
-        val start = Button(this).apply { text = "تشغيل استقبال طلبات Bluetooth" }
-        root.addView(status); root.addView(start)
+        val start = Button(this).apply { text = "وضع الكاشير — استقبال الطلبات" }
+        val customer = Button(this).apply { text = "وضع العميل — إنشاء وإرسال طلب" }
+        root.addView(status); root.addView(start); root.addView(customer)
+        customer.setOnClickListener { startActivity(android.content.Intent(this, CustomerActivity::class.java)) }
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
